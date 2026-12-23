@@ -17,11 +17,13 @@ export interface EmailSuffixPolicy {
   mode: EmailSuffixPolicyMode
   allowlist: string[]
   denylist: string[]
+  bypass_with_invite: boolean
 }
 
 export interface PublicEmailSuffixPolicy {
   mode: EmailSuffixPolicyMode
   suffixes: string[]
+  bypass_with_invite?: boolean
 }
 
 export interface OfficialJoinPolicyInput {

@@ -21,6 +21,7 @@ export function register(data: {
 export function sendVerificationCode(data: {
   email: string
   type: 'register' | 'reset'
+  invite?: string
 }): Promise<{ data: { ttl: number } }> {
   return client.post('/v2/auth/verification-code', data)
 }

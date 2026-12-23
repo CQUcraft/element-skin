@@ -323,6 +323,7 @@ function adminSettingsCases(): ApiCase[] {
           mode: 'allowlist',
           allowlist: ['@example.com', '@qq.com'],
           denylist: ['@blocked.test'],
+          bypass_with_invite: true,
         }),
       args: [
         '/v2/admin/settings/email-suffix-policy',
@@ -330,6 +331,7 @@ function adminSettingsCases(): ApiCase[] {
           mode: 'allowlist',
           allowlist: ['@example.com', '@qq.com'],
           denylist: ['@blocked.test'],
+          bypass_with_invite: true,
         },
       ],
     },

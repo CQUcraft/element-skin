@@ -46,15 +46,23 @@
         </el-form-item>
 
         <el-form-item label="邮箱地址" prop="email">
-          <EmailSuffixInput
-            v-model="form.email"
-            :policy="emailSuffixPolicy"
-            name="email"
-            type="email"
-            autocomplete="username"
-            placeholder="请输入邮箱地址"
-            @enter="register"
-          />
+          <div class="w-full">
+            <EmailSuffixInput
+              v-model="form.email"
+              :policy="effectiveEmailSuffixPolicy"
+              name="email"
+              type="email"
+              autocomplete="username"
+              placeholder="请输入邮箱地址"
+              @enter="register"
+            />
+            <p
+              v-if="canBypassEmailPolicyWithInvite && !inviteBypassActive"
+              class="mt-1.5 mb-0 text-xs text-[var(--color-text-light)]"
+            >
+              持有邀请码？填写下方邀请码后可无视邮箱域名限制，使用任意邮箱注册。
+            </p>
+          </div>
         </el-form-item>
 
         <el-form-item v-if="emailVerifyEnabled" label="验证码" prop="code">
@@ -106,18 +114,31 @@
           />
         </el-form-item>
 
-        <el-form-item v-if="requireInvite" label="邀请码" prop="invite" required>
+        <el-form-item
+          v-if="showInviteField"
+          :label="requireInvite ? '邀请码' : '邀请码（可选）'"
+          prop="invite"
+          :required="requireInvite"
+        >
           <div class="w-full">
             <el-input
               v-model="form.invite"
               name="invite_code"
               autocomplete="off"
-              placeholder="请输入管理员提供的邀请码"
+              :placeholder="
+                requireInvite
+                  ? '请输入管理员提供的邀请码'
+                  : '填写邀请码可无视邮箱域名限制（非必填）'
+              "
               :prefix-icon="Ticket"
               @keyup.enter="register"
             />
             <p class="mt-1.5 mb-0 text-xs text-[var(--color-text-light)]">
-              邀请码会按原文校验，请保留其中的空格、大小写和符号。
+              {{
+                canBypassEmailPolicyWithInvite
+                  ? '填写有效邀请码可无视邮箱域名限制；邀请码会按原文校验，请保留其中的空格、大小写和符号。'
+                  : '邀请码会按原文校验，请保留其中的空格、大小写和符号。'
+              }}
             </p>
           </div>
         </el-form-item>
@@ -139,7 +160,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, onMounted } from 'vue'
+import { computed, reactive, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Lock, Ticket, UserFilled, User } from '@element-plus/icons-vue'
@@ -172,6 +193,18 @@ const requireInvite = ref(false)
 const emailSuffixPolicy = ref<PublicEmailSuffixPolicy>({
   ...disabledEmailSuffixPolicy,
 })
+const canBypassEmailPolicyWithInvite = computed(
+  () => emailSuffixPolicy.value.mode !== 'disabled' && Boolean(emailSuffixPolicy.value.bypass_with_invite),
+)
+const showInviteField = computed(
+  () => requireInvite.value || canBypassEmailPolicyWithInvite.value,
+)
+const inviteBypassActive = computed(
+  () => canBypassEmailPolicyWithInvite.value && form.invite.length > 0,
+)
+const effectiveEmailSuffixPolicy = computed<PublicEmailSuffixPolicy>(() =>
+  inviteBypassActive.value ? { ...disabledEmailSuffixPolicy } : emailSuffixPolicy.value,
+)
 const codeLoading = ref(false)
 const countdown = ref(0)
 let timer: ReturnType<typeof setInterval> | null = null
@@ -192,7 +225,9 @@ const rules = computed<FormRules>(() => ({
     { type: 'email', message: '请输入有效的邮箱地址', trigger: 'blur' },
     {
       validator: (_rule, value, callback) => {
-        const message = emailSuffixPolicyError(String(value || ''), emailSuffixPolicy.value)
+        const message = emailSuffixPolicyError(String(value || ''), emailSuffixPolicy.value, {
+          hasInvite: inviteBypassActive.value,
+        })
         if (message) {
           callback(new Error(message))
           return
@@ -239,7 +274,7 @@ async function loadRegistrationSettings() {
     emailVerifyEnabled.value = res.data.email_verify_enabled
     requireInvite.value = res.data.require_invite
     emailSuffixPolicy.value = res.data.email_suffix_policy
-    if (!requireInvite.value) {
+    if (!showInviteField.value) {
       form.invite = ''
       formRef.value?.clearValidate('invite')
     }
@@ -253,6 +288,12 @@ async function loadRegistrationSettings() {
 
 onMounted(async () => {
   await loadRegistrationSettings()
+})
+
+watch(inviteBypassActive, () => {
+  if (form.email) {
+    void formRef.value?.validateField('email').catch(() => undefined)
+  }
 })
 
 async function sendCode() {
@@ -269,6 +310,7 @@ async function sendCode() {
     await sendVerificationCode({
       email: form.email,
       type: 'register',
+      ...(inviteBypassActive.value ? { invite: form.invite } : {}),
     })
     ElMessage.success('验证码已发送到您的邮箱')
 
@@ -296,7 +338,7 @@ async function register() {
       email: form.email,
       password: form.password,
       code: form.code,
-      ...(requireInvite.value ? { invite: form.invite } : {}),
+      ...(requireInvite.value || inviteBypassActive.value ? { invite: form.invite } : {}),
     }
 
     await apiRegister(payload)

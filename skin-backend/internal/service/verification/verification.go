@@ -29,7 +29,7 @@ type Service struct {
 	EmailPolicy emailpolicysvc.Service
 }
 
-func (s Service) SendPublic(ctx context.Context, email, purpose string) (map[string]any, error) {
+func (s Service) SendPublic(ctx context.Context, email, purpose string, invite ...string) (map[string]any, error) {
 	email = strings.TrimSpace(email)
 	if purpose == "" {
 		purpose = PurposeRegister
@@ -50,8 +50,28 @@ func (s Service) SendPublic(ctx context.Context, email, purpose string) (map[str
 		if policy.DB == nil {
 			policy.DB = s.DB
 		}
-		if err := policy.RequireAllowed(ctx, email); err != nil {
+		allowed, bypassWithInvite, err := policy.Evaluate(ctx, email)
+		if err != nil {
 			return nil, err
+		}
+		if !allowed {
+			inviteCode := ""
+			if len(invite) > 0 {
+				inviteCode = invite[0]
+			}
+			if !bypassWithInvite || inviteCode == "" {
+				return nil, util.HTTPError{Status: http.StatusBadRequest, Object: "email", Operation: "validate", Reason: "denied"}
+			}
+			inv, err := s.DB.Invites.Get(ctx, inviteCode)
+			if err != nil {
+				return nil, err
+			}
+			if inv == nil {
+				return nil, util.HTTPError{Status: http.StatusBadRequest, Object: "invite", Operation: "consume", Reason: "invalid"}
+			}
+			if inv.TotalUses != nil && inv.UsedCount >= *inv.TotalUses {
+				return nil, util.HTTPError{Status: http.StatusBadRequest, Object: "invite", Operation: "consume", Reason: "exhausted"}
+			}
 		}
 		if existing != nil {
 			return nil, util.HTTPError{Status: http.StatusBadRequest, Object: "email", Operation: "register", Reason: "already_exists"}

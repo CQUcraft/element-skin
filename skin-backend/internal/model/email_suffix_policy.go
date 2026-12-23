@@ -7,7 +7,8 @@ const (
 )
 
 type EmailSuffixPolicy struct {
-	Mode      string   `json:"mode"`
-	Allowlist []string `json:"allowlist"`
-	Denylist  []string `json:"denylist"`
+	Mode             string   `json:"mode"`
+	Allowlist        []string `json:"allowlist"`
+	Denylist         []string `json:"denylist"`
+	BypassWithInvite bool     `json:"bypass_with_invite"`
 }

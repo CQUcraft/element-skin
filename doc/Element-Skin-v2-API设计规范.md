@@ -392,14 +392,18 @@ refresh token 和 userinfo 立即失效。
 {
   "email_suffix_policy": {
     "mode": "allowlist",
-    "suffixes": ["@example.com", "@qq.com"]
+    "suffixes": ["@example.com", "@qq.com"],
+    "bypass_with_invite": false
   }
 }
 ```
 
 `mode` 只能是 `disabled`、`allowlist` 或 `denylist`。后缀按忽略大小写的字面后缀匹配；
-`@example.com` 不匹配 `@sub.example.com`。前端使用公开配置提前校验，后端仍在验证码签发和最终写入时
-重复执行同一策略。名单只限制注册和修改账户邮箱，不限制已有账户找回密码。
+`@example.com` 不匹配 `@sub.example.com`。`bypass_with_invite` 开启时，新用户在
+`POST /v2/auth/verification-code`（`type=register`）与 `POST /v2/auth/register` 中提供有效且未耗尽的
+`invite` 邀请码可无视邮箱后缀限制（注册成功时会原子消耗一次邀请码使用次数）。前端使用公开配置提前校验，
+后端仍在验证码签发和最终写入时重复执行同一策略。名单只限制注册和修改账户邮箱（修改邮箱不支持邀请码绕过），
+不限制已有账户找回密码。
 
 密码注册、邮件找回、个人改密和管理员重置共用后端密码校验。四个入口始终要求密码非空，
 且 UTF-8 编码不超过 72 字节，不静默截断。开启 `enable_strong_password_check` 时，额外要求

@@ -38,6 +38,16 @@ export function authApiCases(): ApiCase[] {
       args: ['/v2/auth/verification-code', { email: 'user@example.com', type: 'reset' }],
     },
     {
+      name: 'sendVerificationCode posts invite code when bypassing email policy',
+      method: 'post',
+      call: () =>
+        sendVerificationCode({ email: 'guest@gmail.com', type: 'register', invite: 'INV-1' }),
+      args: [
+        '/v2/auth/verification-code',
+        { email: 'guest@gmail.com', type: 'register', invite: 'INV-1' },
+      ],
+    },
+    {
       name: 'resetPassword posts reset payload',
       method: 'post',
       call: () =>

@@ -20,7 +20,7 @@ func (s Store) Get(ctx context.Context) (model.EmailSuffixPolicy, error) {
 		Denylist:  []string{},
 	}
 	rows, err := s.Pool.Query(ctx, `
-		SELECT policy.mode,rule.list_type,rule.suffix
+		SELECT policy.mode,policy.bypass_with_invite,rule.list_type,rule.suffix
 		FROM email_suffix_policy policy
 		LEFT JOIN email_suffix_rules rule ON TRUE
 		WHERE policy.singleton=TRUE
@@ -34,7 +34,7 @@ func (s Store) Get(ctx context.Context) (model.EmailSuffixPolicy, error) {
 	for rows.Next() {
 		found = true
 		var listType, suffix *string
-		if err := rows.Scan(&policy.Mode, &listType, &suffix); err != nil {
+		if err := rows.Scan(&policy.Mode, &policy.BypassWithInvite, &listType, &suffix); err != nil {
 			return model.EmailSuffixPolicy{}, err
 		}
 		if listType == nil || suffix == nil {
@@ -79,7 +79,7 @@ func (s Store) Replace(ctx context.Context, policy model.EmailSuffixPolicy) erro
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE email_suffix_policy SET mode=$1 WHERE singleton=TRUE`, policy.Mode); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE email_suffix_policy SET mode=$1,bypass_with_invite=$2 WHERE singleton=TRUE`, policy.Mode, policy.BypassWithInvite); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

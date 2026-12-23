@@ -145,6 +145,15 @@
           </p>
         </el-form-item>
 
+        <el-form-item v-if="emailSuffixPolicy.mode !== 'disabled'" label="允许邀请码无视邮箱域名限制">
+          <div class="flex flex-col gap-1.5">
+            <el-switch v-model="emailSuffixPolicy.bypass_with_invite" />
+            <p class="m-0 text-xs text-[var(--color-text-light)] leading-normal">
+              开启后，新用户注册时填写有效邀请码即可无视邮箱白名单或黑名单限制（注册成功时会消耗一次邀请码使用次数）；修改已有账户邮箱仍受名单限制。
+            </p>
+          </div>
+        </el-form-item>
+
         <el-divider />
 
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -245,6 +254,7 @@ const emailSuffixPolicy = reactive<EmailSuffixPolicy>({
   mode: 'disabled',
   allowlist: [],
   denylist: [],
+  bypass_with_invite: false,
 })
 
 const settingsDirty = useDirtySnapshot(computed(() => emailSettings))
@@ -262,7 +272,10 @@ async function loadSettings() {
       Object.assign(emailSettings, settingsResponse.data)
       emailSettings.smtp_password = '' // Don't show password
     }
-    Object.assign(emailSuffixPolicy, policyResponse.data)
+    Object.assign(emailSuffixPolicy, {
+      ...policyResponse.data,
+      bypass_with_invite: Boolean(policyResponse.data.bypass_with_invite),
+    })
     settingsDirty.capture()
     policyDirty.capture()
   } catch {
@@ -306,10 +319,14 @@ async function saveEmailSuffixPolicy() {
       mode: emailSuffixPolicy.mode,
       allowlist: [...emailSuffixPolicy.allowlist],
       denylist: [...emailSuffixPolicy.denylist],
+      bypass_with_invite: Boolean(emailSuffixPolicy.bypass_with_invite),
     })
     ElMessage.success('邮箱后缀策略已保存')
     const response = await getAdminEmailSuffixPolicy()
-    Object.assign(emailSuffixPolicy, response.data)
+    Object.assign(emailSuffixPolicy, {
+      ...response.data,
+      bypass_with_invite: Boolean(response.data.bypass_with_invite),
+    })
     policyDirty.capture()
   } catch {
     ElMessage.error('保存邮箱后缀策略失败')

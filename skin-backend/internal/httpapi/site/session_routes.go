@@ -74,7 +74,7 @@ func (h Handler) SendVerificationCode(w http.ResponseWriter, req *http.Request) 
 		util.Error(w, util.HTTPError{Status: 400, Object: "email", Operation: "validate", Reason: "required"})
 		return
 	}
-	res, err := h.authSvc.SendVerificationCode(req.Context(), email, body["type"])
+	res, err := h.authSvc.SendVerificationCode(req.Context(), email, body["type"], body["invite"])
 	if err != nil {
 		util.Error(w, err)
 		return

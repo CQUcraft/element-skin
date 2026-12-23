@@ -8,8 +8,8 @@ import (
 	"element-skin/backend/internal/util"
 )
 
-func (s Service) SendVerificationCode(ctx context.Context, email, typ string) (map[string]any, error) {
-	return s.verification().SendPublic(ctx, email, typ)
+func (s Service) SendVerificationCode(ctx context.Context, email, typ string, invite ...string) (map[string]any, error) {
+	return s.verification().SendPublic(ctx, email, typ, invite...)
 }
 
 func (s Service) VerifyCode(ctx context.Context, email, code, typ string) (bool, error) {

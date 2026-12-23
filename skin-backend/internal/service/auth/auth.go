@@ -63,8 +63,12 @@ func (s Service) Register(ctx context.Context, email, password, username, invite
 	if !validEmail(email) {
 		return "", util.HTTPError{Status: 400, Object: "email", Operation: "validate", Reason: "invalid"}
 	}
-	if err := s.emailPolicy().RequireAllowed(ctx, email); err != nil {
+	emailAllowed, bypassWithInvite, err := s.emailPolicy().Evaluate(ctx, email)
+	if err != nil {
 		return "", err
+	}
+	if !emailAllowed && (!bypassWithInvite || invite == "") {
+		return "", util.HTTPError{Status: 400, Object: "email", Operation: "validate", Reason: "denied"}
 	}
 	if password == "" {
 		return "", util.HTTPError{Status: 400, Object: "password", Operation: "validate", Reason: "required"}
@@ -117,7 +121,7 @@ func (s Service) Register(ctx context.Context, email, password, username, invite
 		return "", err
 	}
 	inviteCode := ""
-	if requireInvite == "true" {
+	if requireInvite == "true" || !emailAllowed {
 		if invite == "" {
 			return "", util.HTTPError{Status: 400, Object: "invite", Operation: "validate", Reason: "required"}
 		}

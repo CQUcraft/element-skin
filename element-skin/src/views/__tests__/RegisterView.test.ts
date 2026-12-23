@@ -71,6 +71,57 @@ describe('RegisterView API validation errors', () => {
       mounted.unmount()
     }
   })
+
+  it('allows non-allowlist email registration and verification when bypass_with_invite is enabled', async () => {
+    publicMocks.getPublicSettings.mockResolvedValue({
+      data: {
+        allow_register: true,
+        require_invite: false,
+        email_verify_enabled: true,
+        email_suffix_policy: {
+          mode: 'allowlist',
+          suffixes: ['@cqu.edu.cn'],
+          bypass_with_invite: true,
+        },
+      },
+    })
+    authMocks.sendVerificationCode.mockResolvedValue({ data: { ttl: 300 } })
+    authMocks.register.mockResolvedValue({ data: { id: 'user-1' } })
+
+    const mounted = await mountRegisterView()
+    try {
+      mounted.setup.form.invite = 'INV-BYPASS'
+      await flushUI()
+      Object.assign(mounted.setup.form, {
+        username: 'GuestUser',
+        email: 'guest@gmail.com',
+        code: '12345678',
+        password: 'Password123!',
+        confirmPassword: 'Password123!',
+      })
+      await flushUI()
+
+      await mounted.setup.sendCode()
+      expect(authMocks.sendVerificationCode).toHaveBeenCalledTimes(1)
+      expect(authMocks.sendVerificationCode).toHaveBeenCalledWith({
+        email: 'guest@gmail.com',
+        type: 'register',
+        invite: 'INV-BYPASS',
+      })
+
+      await mounted.setup.register()
+      expect(authMocks.register).toHaveBeenCalledTimes(1)
+      expect(authMocks.register).toHaveBeenCalledWith({
+        username: 'GuestUser',
+        email: 'guest@gmail.com',
+        password: 'Password123!',
+        code: '12345678',
+        invite: 'INV-BYPASS',
+      })
+    } finally {
+      mounted.unmount()
+    }
+  })
 })
 
 interface RegisterSetupState {
@@ -79,7 +130,10 @@ interface RegisterSetupState {
     email: string
     password: string
     confirmPassword: string
+    invite: string
+    code: string
   }
+  sendCode: () => Promise<void>
   register: () => Promise<void>
 }
 

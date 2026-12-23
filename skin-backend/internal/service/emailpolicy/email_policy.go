@@ -61,26 +61,37 @@ func (s Service) Public(ctx context.Context) (map[string]any, error) {
 	if policy.Mode == model.EmailSuffixModeDisabled {
 		suffixes = []string{}
 	}
-	return map[string]any{"mode": policy.Mode, "suffixes": suffixes}, nil
+	return map[string]any{
+		"mode":               policy.Mode,
+		"suffixes":           suffixes,
+		"bypass_with_invite": policy.BypassWithInvite,
+	}, nil
 }
 
-func (s Service) RequireAllowed(ctx context.Context, email string) error {
+func (s Service) Evaluate(ctx context.Context, email string) (bool, bool, error) {
 	policy, err := s.DB.EmailPolicies.Get(ctx)
 	if err != nil {
-		return err
+		return false, false, err
 	}
 	normalizedEmail := strings.ToLower(strings.TrimSpace(email))
 	switch policy.Mode {
 	case model.EmailSuffixModeDisabled:
-		return nil
+		return true, policy.BypassWithInvite, nil
 	case model.EmailSuffixModeAllowlist:
-		if matchesAny(normalizedEmail, policy.Allowlist) {
-			return nil
-		}
+		return matchesAny(normalizedEmail, policy.Allowlist), policy.BypassWithInvite, nil
 	case model.EmailSuffixModeDenylist:
-		if !matchesAny(normalizedEmail, policy.Denylist) {
-			return nil
-		}
+		return !matchesAny(normalizedEmail, policy.Denylist), policy.BypassWithInvite, nil
+	}
+	return false, policy.BypassWithInvite, nil
+}
+
+func (s Service) RequireAllowed(ctx context.Context, email string) error {
+	allowed, _, err := s.Evaluate(ctx, email)
+	if err != nil {
+		return err
+	}
+	if allowed {
+		return nil
 	}
 	return util.HTTPError{Status: http.StatusBadRequest, Object: "email", Operation: "validate", Reason: "denied"}
 }
@@ -100,7 +111,12 @@ func Normalize(input model.EmailSuffixPolicy) (model.EmailSuffixPolicy, error) {
 	if input.Mode == model.EmailSuffixModeAllowlist && len(allowlist) == 0 {
 		return model.EmailSuffixPolicy{}, util.HTTPError{Status: http.StatusBadRequest, Object: "email_allowlist", Operation: "configure", Reason: "required"}
 	}
-	return model.EmailSuffixPolicy{Mode: input.Mode, Allowlist: allowlist, Denylist: denylist}, nil
+	return model.EmailSuffixPolicy{
+		Mode:             input.Mode,
+		Allowlist:        allowlist,
+		Denylist:         denylist,
+		BypassWithInvite: input.BypassWithInvite,
+	}, nil
 }
 
 func normalizeList(name string, values []string) ([]string, error) {

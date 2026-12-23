@@ -55,11 +55,15 @@ CREATE TABLE IF NOT EXISTS settings (
 
 CREATE TABLE IF NOT EXISTS email_suffix_policy (
     singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
-    mode TEXT NOT NULL CHECK (mode IN ('disabled', 'allowlist', 'denylist'))
+    mode TEXT NOT NULL CHECK (mode IN ('disabled', 'allowlist', 'denylist')),
+    bypass_with_invite BOOLEAN NOT NULL DEFAULT FALSE
 );
 
-INSERT INTO email_suffix_policy (singleton, mode)
-VALUES (TRUE, 'disabled')
+ALTER TABLE email_suffix_policy
+    ADD COLUMN IF NOT EXISTS bypass_with_invite BOOLEAN NOT NULL DEFAULT FALSE;
+
+INSERT INTO email_suffix_policy (singleton, mode, bypass_with_invite)
+VALUES (TRUE, 'disabled', FALSE)
 ON CONFLICT (singleton) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS email_suffix_rules (
