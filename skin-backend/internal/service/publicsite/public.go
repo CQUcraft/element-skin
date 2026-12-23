@@ -11,18 +11,20 @@ import (
 	"element-skin/backend/internal/permission"
 	"element-skin/backend/internal/redisstore"
 	emailpolicysvc "element-skin/backend/internal/service/emailpolicy"
+	officialjoinsvc "element-skin/backend/internal/service/officialjoin"
 	settingssvc "element-skin/backend/internal/service/settings"
 	"element-skin/backend/internal/util"
 )
 
 type Service struct {
-	DB          *database.DB
-	Redis       redisstore.Store
-	Settings    settingssvc.Settings
-	EmailPolicy emailpolicysvc.Service
-	SiteURL     string
-	APIURL      string
-	CacheTTL    time.Duration
+	DB           *database.DB
+	Redis        redisstore.Store
+	Settings     settingssvc.Settings
+	EmailPolicy  emailpolicysvc.Service
+	OfficialJoin officialjoinsvc.Service
+	SiteURL      string
+	APIURL       string
+	CacheTTL     time.Duration
 }
 
 var sitePublicReadPermission = permission.MustDefinitionByCode("site_public.read.public")
@@ -54,6 +56,18 @@ func (s Service) PublicSettings(ctx context.Context, actor permission.Actor) (ma
 		return nil, err
 	}
 	res["email_suffix_policy"] = publicPolicy
+	officialJoin := s.OfficialJoin
+	if officialJoin.DB == nil && officialJoin.PolicyStore == nil {
+		officialJoin.DB = s.DB
+	}
+	if officialJoin.Redis == nil {
+		officialJoin.Redis = s.Redis
+	}
+	officialJoinEnabled, err := officialJoin.IsEnabled(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res["official_join_enabled"] = officialJoinEnabled
 	if err := s.Redis.SetPublicSettings(ctx, res, s.CacheTTL); err != nil {
 		return nil, err
 	}
@@ -65,7 +79,7 @@ func currentPublicSettingsCache(cached map[string]any) bool {
 		"site_name", "site_subtitle", "site_url", "api_url",
 		"allow_register", "require_invite", "enable_skin_library", "email_verify_enabled",
 		"footer_text", "filing_icp", "filing_icp_link", "filing_mps", "filing_mps_link",
-		"easter_eggs", "mojang_status_urls", "email_suffix_policy",
+		"easter_eggs", "mojang_status_urls", "email_suffix_policy", "official_join_enabled",
 	}
 	if len(cached) != len(publicFields) {
 		return false

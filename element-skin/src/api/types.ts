@@ -24,6 +24,17 @@ export interface PublicEmailSuffixPolicy {
   suffixes: string[]
 }
 
+export interface OfficialJoinPolicyInput {
+  enabled: boolean
+  require_enabled_provider: boolean
+}
+
+export interface OfficialJoinPolicyStatus extends OfficialJoinPolicyInput {
+  updated_at: number
+  has_enabled_microsoft_provider: boolean
+  public_keys_ready: boolean
+}
+
 // User (returned by GET /v2/users/me, GET /v2/admin/users)
 export interface User {
   id: string
@@ -80,6 +91,7 @@ export interface SiteSettings {
   enable_skin_library?: boolean
   email_verify_enabled?: boolean
   email_suffix_policy?: PublicEmailSuffixPolicy
+  official_join_enabled?: boolean
   footer_text?: string
   filing_icp?: string
   filing_icp_link?: string

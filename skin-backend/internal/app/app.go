@@ -16,6 +16,7 @@ import (
 	mailsvc "element-skin/backend/internal/service/mail"
 	noticesvc "element-skin/backend/internal/service/notice"
 	oauthsvc "element-skin/backend/internal/service/oauth"
+	officialjoinsvc "element-skin/backend/internal/service/officialjoin"
 	probesvc "element-skin/backend/internal/service/probe"
 	settingssvc "element-skin/backend/internal/service/settings"
 	yggpkg "element-skin/backend/internal/service/yggdrasil"
@@ -97,11 +98,13 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	cleanupCtx, cancel := context.WithCancel(context.Background())
 	probeService := probesvc.New(db, redis)
+	officialJoinService := officialjoinsvc.Service{DB: db, Redis: redis}
 	StartScheduler(cleanupCtx,
 		refreshCleanupTask(db.Tokens, time.Hour),
 		noticeCleanupTask(noticeService, time.Hour),
 		oauthGrantCleanupTask(oauthCleaner, time.Hour),
 		probeStatusTask(probeService, settings),
+		officialJoinPublicKeysTask(officialJoinService, officialjoinsvc.PublicKeysRefreshInterval),
 	)
 	return &App{
 		db:       db,
@@ -196,6 +199,17 @@ func probeStatusTask(service *probesvc.Service, reader probesvc.IntervalReader) 
 				return nil
 			}
 			return service.Run(ctx)
+		},
+	}
+}
+
+func officialJoinPublicKeysTask(service officialjoinsvc.Service, interval time.Duration) ScheduledTask {
+	return ScheduledTask{
+		Name:           "official_join_public_keys",
+		RunImmediately: true,
+		Interval:       fixedInterval(interval),
+		Run: func(ctx context.Context) error {
+			return service.RefreshIfEnabled(ctx)
 		},
 	}
 }

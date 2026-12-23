@@ -6,30 +6,45 @@ import (
 
 	"element-skin/backend/internal/httpapi/shared"
 	fallbacksvc "element-skin/backend/internal/service/fallback"
+	officialjoinsvc "element-skin/backend/internal/service/officialjoin"
 	"element-skin/backend/internal/util"
 )
 
 func (h Handler) HasJoined(w http.ResponseWriter, req *http.Request) {
 	username := req.URL.Query().Get("username")
 	serverID := req.URL.Query().Get("serverId")
+	ip := req.URL.Query().Get("ip")
 	res, status, err := h.ygg.HasJoined(req.Context(), username, serverID)
 	if err != nil {
 		util.Error(w, err)
 		return
 	}
-	if status == 204 {
-		resp, err := h.fallback.HasJoined(req.Context(), username, serverID, req.URL.Query().Get("ip"))
-		if err != nil {
-			util.Error(w, err)
-			return
-		}
-		if writeFallback(w, resp) {
-			return
-		}
-		w.WriteHeader(204)
+	if status != 204 {
+		util.JSON(w, status, res)
 		return
 	}
-	util.JSON(w, status, res)
+	officialResp, err := h.officialJoin.HasJoined(req.Context(), username, serverID, ip)
+	if err != nil {
+		util.Error(w, err)
+		return
+	}
+	switch officialResp.Outcome {
+	case officialjoinsvc.OutcomeAllowed:
+		writeRawJSON(w, officialResp.Status, officialResp.Body)
+		return
+	case officialjoinsvc.OutcomeDenied:
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	resp, err := h.fallback.HasJoined(req.Context(), username, serverID, ip)
+	if err != nil {
+		util.Error(w, err)
+		return
+	}
+	if writeFallback(w, resp) {
+		return
+	}
+	w.WriteHeader(204)
 }
 
 func (h Handler) Profile(w http.ResponseWriter, req *http.Request) {
@@ -58,14 +73,17 @@ func writeFallback(w http.ResponseWriter, resp *fallbacksvc.FallbackResponse) bo
 	if resp == nil {
 		return false
 	}
+	writeRawJSON(w, resp.Status, resp.Body)
+	return true
+}
+
+func writeRawJSON(w http.ResponseWriter, status int, body []byte) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	status := resp.Status
 	if status == 0 {
 		status = http.StatusOK
 	}
 	w.WriteHeader(status)
-	_, _ = w.Write(resp.Body)
-	return true
+	_, _ = w.Write(body)
 }
 
 func (h Handler) LookupName(w http.ResponseWriter, req *http.Request) {

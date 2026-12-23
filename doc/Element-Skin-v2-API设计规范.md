@@ -385,7 +385,7 @@ refresh token 和 userinfo 立即失效。
 升级时的自动重命名与记录见 [Minecraft Services 查询与角色名称](minecraft-services.md)。
 
 `GET /v2/public/settings` 同时公开注册交互必需的 `allow_register`、`require_invite`、
-`email_verify_enabled` 和 `email_suffix_policy`。
+`email_verify_enabled`、`email_suffix_policy` 以及 `official_join_enabled`（是否开启独立正版直连进服）。
 邮箱后缀策略不分页，只返回当前生效名单：
 
 ```json
@@ -507,6 +507,16 @@ DELETE /v2/admin/invites/{code_base64}
 邮箱设置页通过 `GET /v2/admin/settings/email-suffix-policy` 一次读取模式、白名单和黑名单完整数组，
 通过 `PUT /v2/admin/settings/email-suffix-policy` 原子替换完整策略。该资源使用
 `site_settings.read.any` 和 `site_settings.update.any` 权限，不提供分页或单条规则旁路。
+
+正版直连进服策略独立于 Fallback 服务，通过以下端点管理（复用 `site_settings.read.any` 与 `site_settings.update.any` 权限）：
+
+- `GET /v2/admin/settings/official-join`：返回 `enabled`、`require_enabled_provider`、`updated_at`，以及只读运行状态 `has_enabled_microsoft_provider`、`public_keys_ready`。
+- `PUT /v2/admin/settings/official-join`：更新 `enabled` 与 `require_enabled_provider`，并自动失效公开设置缓存、刷新或清理 Mojang 官方公钥缓存。
+- `POST /v2/admin/settings/official-join/refresh-keys`：立即从 `https://api.minecraftservices.com/publickeys` 拉取并更新 Mojang 官方公钥缓存；上游不可用时返回 `502`（`official_public_keys.fetch.unavailable`）。
+
+开启正版直连进服后：
+- `GET /` 元数据的 `skinDomains` 自动合入 `textures.minecraft.net`，`signaturePublickeys` 与 `/minecraftservices/publickeys` 自动合入 Mojang 官方 RSA 公钥，无需在 Fallback 服务中额外配置 Mojang 上游；
+- `GET /sessionserver/session/minecraft/hasJoined` 与 `POST /v2/minecraft/session/has-joined` 在本地 Yggdrasil 会话未命中时，直接向 `https://sessionserver.mojang.com/session/minecraft/hasJoined` 验证官方会话，并按响应中的不可变正版 UUID 校验 `official_profile_bindings` 及所属站内账号的进服权限（含封禁策略）；未绑定或无权限的官方会话直接拦截拒绝，不穿透到通用 Fallback。
 
 ## 7. 权限
 

@@ -93,6 +93,9 @@ type Store interface {
 	SetFallbackPublicKeys(context.Context, string, model.YggdrasilPublicKeys, time.Duration) error
 	GetFallbackPublicKeys(context.Context, []string) (map[string]model.YggdrasilPublicKeys, error)
 	InvalidateFallbackPublicKeys(context.Context) error
+	SetOfficialPublicKeys(context.Context, model.YggdrasilPublicKeys, time.Duration) error
+	GetOfficialPublicKeys(context.Context) (model.YggdrasilPublicKeys, error)
+	DeleteOfficialPublicKeys(context.Context) error
 	DeleteByPrefix(context.Context, string) error
 	GetPermissionCache(ctx context.Context, subjectID string) (string, bool, error)
 	SetPermissionCache(ctx context.Context, subjectID string, encoded string, ttl time.Duration) error

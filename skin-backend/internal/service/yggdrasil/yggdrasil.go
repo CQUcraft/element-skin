@@ -4,16 +4,18 @@ import (
 	"element-skin/backend/internal/config"
 	"element-skin/backend/internal/database"
 	"element-skin/backend/internal/redisstore"
+	officialjoinsvc "element-skin/backend/internal/service/officialjoin"
 	settingssvc "element-skin/backend/internal/service/settings"
 	"element-skin/backend/internal/util"
 )
 
 type Yggdrasil struct {
-	DB       *database.DB
-	Cfg      config.Config
-	Redis    redisstore.Store
-	Signer   *Signer
-	Settings settingssvc.Settings
+	DB           *database.DB
+	Cfg          config.Config
+	Redis        redisstore.Store
+	Signer       *Signer
+	Settings     settingssvc.Settings
+	OfficialJoin *officialjoinsvc.Service
 }
 
 func New(db *database.DB, cfg config.Config, redis redisstore.Store, settings settingssvc.Settings) (Yggdrasil, error) {
@@ -37,6 +39,17 @@ func (y Yggdrasil) signer() (*Signer, error) {
 
 func (y Yggdrasil) settings() settingssvc.Settings {
 	return y.Settings
+}
+
+func (y Yggdrasil) officialJoin() officialjoinsvc.Service {
+	if y.OfficialJoin != nil {
+		return *y.OfficialJoin
+	}
+	redis := y.Redis
+	if redis == nil {
+		redis = y.Settings.Redis
+	}
+	return officialjoinsvc.Service{DB: y.DB, Redis: redis}
 }
 
 func (y Yggdrasil) publicTextureBaseURL() string {

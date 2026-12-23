@@ -40,6 +40,7 @@ export function useAppLayoutState() {
   const isAuthPage = computed(() => ['/login', '/register', '/reset-password'].includes(route.path))
   const siteName = ref(appStorage.siteSettings.getSiteName())
   const enableSkinLibrary = ref(appStorage.siteSettings.getEnableSkinLibrary())
+  const officialJoinEnabled = ref(false)
   const user = ref<UserType | null>(null)
   const authReady = ref(false)
   const drawer = ref(false)
@@ -168,6 +169,7 @@ export function useAppLayoutState() {
   provide('authReady', authReady)
   provide('isDark', isDark)
   provide('footerHeight', footerHeight)
+  provide('officialJoinEnabled', officialJoinEnabled)
 
   watch(
     [() => user.value?.id, canAccessNotifications],
@@ -198,6 +200,9 @@ export function useAppLayoutState() {
       if (res.data.enable_skin_library !== undefined) {
         enableSkinLibrary.value = res.data.enable_skin_library
         appStorage.siteSettings.setEnableSkinLibrary(res.data.enable_skin_library)
+      }
+      if (res.data.official_join_enabled !== undefined) {
+        officialJoinEnabled.value = res.data.official_join_enabled
       }
       if (res.data.footer_text !== undefined) footerText.value = res.data.footer_text
       if (res.data.filing_icp !== undefined) filingIcp.value = res.data.filing_icp

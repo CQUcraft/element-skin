@@ -168,6 +168,18 @@ func (s Store) ListProviders(ctx context.Context, publicOnly bool) ([]model.Iden
 	return items, rows.Err()
 }
 
+func (s Store) HasEnabledProviderByAdapter(ctx context.Context, adapter string) (bool, error) {
+	var exists bool
+	err := s.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM identity_providers
+			WHERE adapter=$1 AND enabled=TRUE
+		)
+	`, adapter).Scan(&exists)
+	return exists, err
+}
+
 func (s Store) ListIdentityIDsByProvider(ctx context.Context, providerID string) ([]string, error) {
 	rows, err := s.Pool.Query(ctx, `
 		SELECT id

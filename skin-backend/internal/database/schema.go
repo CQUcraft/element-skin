@@ -68,6 +68,17 @@ CREATE TABLE IF NOT EXISTS email_suffix_rules (
     PRIMARY KEY(list_type, suffix)
 );
 
+CREATE TABLE IF NOT EXISTS official_join_policy (
+    singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    require_enabled_provider BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at BIGINT NOT NULL DEFAULT 0
+);
+
+INSERT INTO official_join_policy (singleton, enabled, require_enabled_provider, updated_at)
+VALUES (TRUE, FALSE, FALSE, 0)
+ON CONFLICT (singleton) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS user_textures (
     user_id TEXT NOT NULL,
     hash TEXT NOT NULL,

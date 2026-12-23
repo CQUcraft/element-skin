@@ -21,19 +21,28 @@ func (y Yggdrasil) PublicKeys(ctx context.Context, actor permission.Actor) (mode
 	if err != nil {
 		return model.YggdrasilPublicKeys{}, err
 	}
-	own, err := fallbacksvc.NormalizePEMPublicKeys([]string{signer.PublicKeyPEM()})
+	own, err := util.NormalizePEMYggdrasilPublicKeys([]string{signer.PublicKeyPEM()})
 	if err != nil {
 		return model.YggdrasilPublicKeys{}, err
 	}
-	groups, err := y.cachedFallbackPublicKeys(ctx)
-	if err != nil {
-		return model.YggdrasilPublicKeys{}, err
-	}
-	groups = append([]model.YggdrasilPublicKeys{{
+	groups := make([]model.YggdrasilPublicKeys, 0, 2)
+	groups = append(groups, model.YggdrasilPublicKeys{
 		PlayerCertificateKeys: append([]model.YggdrasilPublicKey(nil), own...),
 		ProfilePropertyKeys:   append([]model.YggdrasilPublicKey(nil), own...),
-	}}, groups...)
-	return fallbacksvc.MergePublicKeys(groups...), nil
+	})
+	officialKeys, hasOfficialKeys, err := y.officialJoin().PublicKeys(ctx)
+	if err != nil {
+		return model.YggdrasilPublicKeys{}, err
+	}
+	if hasOfficialKeys {
+		groups = append(groups, officialKeys)
+	}
+	fallbackGroups, err := y.cachedFallbackPublicKeys(ctx)
+	if err != nil {
+		return model.YggdrasilPublicKeys{}, err
+	}
+	groups = append(groups, fallbackGroups...)
+	return util.MergeYggdrasilPublicKeys(groups...), nil
 }
 
 func (y Yggdrasil) cachedFallbackPublicKeys(ctx context.Context) ([]model.YggdrasilPublicKeys, error) {

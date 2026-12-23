@@ -2,12 +2,14 @@ package minecraft
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 
 	"element-skin/backend/internal/database"
 	"element-skin/backend/internal/model"
 	"element-skin/backend/internal/permission"
+	officialjoinsvc "element-skin/backend/internal/service/officialjoin"
 	yggsvc "element-skin/backend/internal/service/yggdrasil"
 	"element-skin/backend/internal/util"
 )
@@ -21,8 +23,9 @@ var (
 )
 
 type Service struct {
-	DB  *database.DB
-	Ygg yggsvc.Yggdrasil
+	DB           *database.DB
+	Ygg          yggsvc.Yggdrasil
+	OfficialJoin *officialjoinsvc.Service
 }
 
 type HasJoinedRequest struct {
@@ -116,6 +119,16 @@ func (s Service) HasJoined(ctx context.Context, actor permission.Actor, req HasJ
 		return nil, err
 	}
 	if status == http.StatusNoContent {
+		officialResp, err := s.officialJoin().HasJoined(ctx, username, serverID, strings.TrimSpace(req.IP))
+		if err != nil {
+			return nil, err
+		}
+		if officialResp.Outcome == officialjoinsvc.OutcomeAllowed {
+			profile, ok := decodeJoinedProfile(officialResp.Body)
+			if ok {
+				return map[string]any{"joined": true, "profile": profile}, nil
+			}
+		}
 		return map[string]any{"joined": false, "profile": nil}, nil
 	}
 	property := firstTexturesProperty(body)
@@ -150,6 +163,39 @@ func publicProfile(profile model.Profile, includeOwner bool) map[string]any {
 		out["owner_user_id"] = profile.UserID
 	}
 	return out
+}
+
+func (s Service) officialJoin() officialjoinsvc.Service {
+	if s.OfficialJoin != nil {
+		return *s.OfficialJoin
+	}
+	if s.Ygg.OfficialJoin != nil {
+		return *s.Ygg.OfficialJoin
+	}
+	return officialjoinsvc.Service{DB: s.DB, Redis: s.Ygg.Redis}
+}
+
+func decodeJoinedProfile(raw []byte) (map[string]any, bool) {
+	var body struct {
+		ID         string           `json:"id"`
+		Name       string           `json:"name"`
+		Properties []map[string]any `json:"properties"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil || body.ID == "" || body.Name == "" {
+		return nil, false
+	}
+	var property map[string]any
+	for _, prop := range body.Properties {
+		if prop["name"] == "textures" {
+			property = prop
+			break
+		}
+	}
+	return map[string]any{
+		"id":                body.ID,
+		"name":              body.Name,
+		"textures_property": property,
+	}, true
 }
 
 func firstTexturesProperty(body map[string]any) map[string]any {

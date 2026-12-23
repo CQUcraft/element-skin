@@ -24,6 +24,15 @@ type View struct {
 	ProviderAdapter string
 }
 
+type JoinAuthorization struct {
+	BindingID       string
+	ProfileID       string
+	RemoteUUID      string
+	UserID          string
+	ProviderAdapter string
+	ProviderEnabled bool
+}
+
 type SyncInput struct {
 	ID              string
 	UserID          string
@@ -197,6 +206,32 @@ func (s Store) ListByUser(ctx context.Context, userID string) ([]View, error) {
 		items = append(items, *item)
 	}
 	return items, rows.Err()
+}
+
+func (s Store) GetJoinAuthorizationByRemoteUUID(ctx context.Context, remoteUUID string) (*JoinAuthorization, error) {
+	var item JoinAuthorization
+	err := s.Pool.QueryRow(ctx, `
+		SELECT b.id, b.profile_id, b.remote_uuid, ei.user_id, ip.adapter, ip.enabled
+		FROM official_profile_bindings b
+		JOIN external_identities ei ON ei.id=b.identity_id
+		JOIN identity_providers ip ON ip.id=ei.provider_id
+		JOIN profiles p ON p.id=b.profile_id
+		WHERE b.remote_uuid=$1 AND p.user_id=ei.user_id
+	`, remoteUUID).Scan(
+		&item.BindingID,
+		&item.ProfileID,
+		&item.RemoteUUID,
+		&item.UserID,
+		&item.ProviderAdapter,
+		&item.ProviderEnabled,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
 }
 
 func (s Store) DeleteByIDAndUser(ctx context.Context, id, userID string) (bool, error) {

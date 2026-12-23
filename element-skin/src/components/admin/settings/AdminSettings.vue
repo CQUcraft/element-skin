@@ -206,18 +206,41 @@
         </el-form-item>
       </el-form>
     </UiCard>
+
+    <OfficialJoinSettingsCard
+      v-model="officialJoin"
+      :status="officialJoinStatus"
+      :dirty="officialJoinDirty.hasChanges.value"
+      :saving="saving.officialJoin"
+      :refreshing-keys="refreshingOfficialKeys"
+      @save="saveOfficialJoin"
+      @refresh-keys="refreshOfficialKeys"
+      @manage-providers="goToIdentityProviders"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, reactive, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Refresh, Setting, Monitor, Lock, Key } from '@element-plus/icons-vue'
-import { getAdminSettingsGroup, saveAdminSettingsGroup } from '@/api/admin/settings'
+import {
+  getAdminOfficialJoinPolicy,
+  getAdminSettingsGroup,
+  putAdminOfficialJoinPolicy,
+  refreshAdminOfficialJoinPublicKeys,
+  saveAdminSettingsGroup,
+} from '@/api/admin/settings'
+import type { OfficialJoinPolicyInput, OfficialJoinPolicyStatus } from '@/api/types'
 import PageHeader from '@/components/common/PageHeader.vue'
+import OfficialJoinSettingsCard from '@/components/admin/settings/OfficialJoinSettingsCard.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import DirtyTag from '@/components/common/DirtyTag.vue'
 import { useDirtySnapshot } from '@/composables/useDirtySnapshot'
+import { getErrorMessage } from '@/utils/error'
+
+const router = useRouter()
 
 const settings = reactive({
   site: {
@@ -249,7 +272,15 @@ const saving = reactive({
   site: false,
   security: false,
   auth: false,
+  officialJoin: false,
 })
+
+const officialJoin = ref<OfficialJoinPolicyInput>({
+  enabled: false,
+  require_enabled_provider: false,
+})
+const officialJoinStatus = ref<OfficialJoinPolicyStatus | null>(null)
+const refreshingOfficialKeys = ref(false)
 
 const regulatoryCollapse = ref<string[]>([])
 
@@ -258,6 +289,7 @@ type SettingsGroup = 'site' | 'security' | 'auth'
 const siteDirty = useDirtySnapshot(computed(() => settings.site))
 const securityDirty = useDirtySnapshot(computed(() => settings.security))
 const authDirty = useDirtySnapshot(computed(() => settings.auth))
+const officialJoinDirty = useDirtySnapshot(officialJoin)
 
 function hasGroupChanges(group: SettingsGroup) {
   if (group === 'site') return siteDirty.hasChanges.value
@@ -281,8 +313,62 @@ async function loadGroup(group: SettingsGroup) {
   }
 }
 
+async function loadOfficialJoin() {
+  try {
+    const res = await getAdminOfficialJoinPolicy()
+    officialJoinStatus.value = res.data
+    officialJoin.value = {
+      enabled: res.data.enabled,
+      require_enabled_provider: res.data.require_enabled_provider,
+    }
+    officialJoinDirty.capture()
+  } catch {
+    ElMessage.error('加载正版直连进服设置失败')
+  }
+}
+
 async function loadAllSettings() {
-  await Promise.all([loadGroup('site'), loadGroup('security'), loadGroup('auth')])
+  await Promise.all([
+    loadGroup('site'),
+    loadGroup('security'),
+    loadGroup('auth'),
+    loadOfficialJoin(),
+  ])
+}
+
+async function saveOfficialJoin() {
+  saving.officialJoin = true
+  try {
+    const res = await putAdminOfficialJoinPolicy(officialJoin.value)
+    officialJoinStatus.value = res.data
+    officialJoin.value = {
+      enabled: res.data.enabled,
+      require_enabled_provider: res.data.require_enabled_provider,
+    }
+    officialJoinDirty.capture()
+    ElMessage.success('正版直连进服设置已更新')
+  } catch (e: unknown) {
+    ElMessage.error(getErrorMessage(e, '保存失败'))
+  } finally {
+    saving.officialJoin = false
+  }
+}
+
+async function refreshOfficialKeys() {
+  refreshingOfficialKeys.value = true
+  try {
+    const res = await refreshAdminOfficialJoinPublicKeys()
+    officialJoinStatus.value = res.data
+    ElMessage.success('Mojang 官方公钥已刷新')
+  } catch (e: unknown) {
+    ElMessage.error(getErrorMessage(e, '刷新公钥失败'))
+  } finally {
+    refreshingOfficialKeys.value = false
+  }
+}
+
+function goToIdentityProviders() {
+  void router.push('/admin/identity-providers')
 }
 
 async function saveGroup(group: SettingsGroup) {

@@ -19,6 +19,7 @@ import (
 	"element-skin/backend/internal/database/migration"
 	"element-skin/backend/internal/database/notice"
 	"element-skin/backend/internal/database/oauth"
+	"element-skin/backend/internal/database/officialjoin"
 	"element-skin/backend/internal/database/officialprofile"
 	permissiondb "element-skin/backend/internal/database/permission"
 	"element-skin/backend/internal/database/profile"
@@ -51,6 +52,7 @@ type DB struct {
 	Verifications    verification.Store
 	Notices          notice.Store
 	OAuth            oauth.Store
+	OfficialJoin     officialjoin.Store
 	OfficialProfiles officialprofile.Store
 	Permissions      permissiondb.Store
 	Webhooks         webhookdb.Store
@@ -105,6 +107,7 @@ func New(pool *pgxpool.Pool) *DB {
 		Verifications:    verification.Store{Pool: pool},
 		Notices:          notice.Store{Pool: pool},
 		OAuth:            oauth.Store{Pool: pool},
+		OfficialJoin:     officialjoin.Store{Pool: pool},
 		OfficialProfiles: officialprofile.Store{Pool: pool},
 		Permissions:      permissiondb.Store{Pool: pool},
 		Webhooks:         webhookdb.Store{Pool: pool},

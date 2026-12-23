@@ -5,7 +5,8 @@ import (
 	"strings"
 
 	"element-skin/backend/internal/permission"
-	fallbacksvc "element-skin/backend/internal/service/fallback"
+	officialjoinsvc "element-skin/backend/internal/service/officialjoin"
+	"element-skin/backend/internal/util"
 )
 
 func (y Yggdrasil) Metadata(ctx context.Context, actor permission.Actor) (map[string]any, error) {
@@ -29,6 +30,13 @@ func (y Yggdrasil) Metadata(ctx context.Context, actor permission.Actor) (map[st
 	if err != nil {
 		return nil, err
 	}
+	officialJoinEnabled, err := y.officialJoin().IsEnabled(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if officialJoinEnabled {
+		domains = appendUniqueDomain(domains, officialjoinsvc.OfficialSkinDomain)
+	}
 	domains = appendUniqueDomain(domains, host)
 	publicKeys, err := y.PublicKeys(ctx, actor)
 	if err != nil {
@@ -36,7 +44,7 @@ func (y Yggdrasil) Metadata(ctx context.Context, actor permission.Actor) (map[st
 	}
 	signaturePublicKeys := make([]string, 0, len(publicKeys.ProfilePropertyKeys))
 	for _, key := range publicKeys.ProfilePropertyKeys {
-		encoded, err := fallbacksvc.PublicKeyPEM(key.PublicKey)
+		encoded, err := util.YggdrasilPublicKeyPEM(key.PublicKey)
 		if err != nil {
 			return nil, err
 		}

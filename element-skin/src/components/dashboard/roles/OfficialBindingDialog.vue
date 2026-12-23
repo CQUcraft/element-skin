@@ -11,7 +11,7 @@
         :closable="false"
         show-icon
         title="系统将按正版 UUID 绑定角色"
-        description="如果该 UUID 已属于您，将直接建立绑定；如果不存在，将自动创建角色；如果已属于其他用户，则会拒绝绑定。"
+        :description="bindingAlertDescription"
       />
 
       <el-form v-if="availableMicrosoftIdentities.length" label-position="top">
@@ -89,7 +89,14 @@ const props = defineProps<{
   identities: ExternalIdentity[]
   bindings: OfficialProfileBinding[]
   loading: boolean
+  officialJoinEnabled?: boolean
 }>()
+
+const bindingAlertDescription = computed(() =>
+  props.officialJoinEnabled
+    ? '如果该 UUID 已属于您，将直接建立绑定；如果不存在，将自动创建角色；如果已属于其他用户，则会拒绝绑定。绑定完成后，您也可以直接使用官方正版客户端登录进入服务器。'
+    : '如果该 UUID 已属于您，将直接建立绑定；如果不存在，将自动创建角色；如果已属于其他用户，则会拒绝绑定。',
+)
 const emit = defineEmits<{
   confirm: [payload: { identity_id: string }]
   'manage-identities': []

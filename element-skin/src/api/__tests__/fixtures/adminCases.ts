@@ -22,8 +22,11 @@ import {
 } from '../../admin/profiles'
 import {
   getAdminEmailSuffixPolicy,
+  getAdminOfficialJoinPolicy,
   getAdminSettingsGroup,
   putAdminEmailSuffixPolicy,
+  putAdminOfficialJoinPolicy,
+  refreshAdminOfficialJoinPublicKeys,
   saveAdminSettingsGroup,
 } from '../../admin/settings'
 import { deleteAdminTexture, getAdminTextures, patchAdminTexture } from '../../admin/textures'
@@ -329,6 +332,34 @@ function adminSettingsCases(): ApiCase[] {
           denylist: ['@blocked.test'],
         },
       ],
+    },
+    {
+      name: 'getAdminOfficialJoinPolicy gets official join policy and status',
+      method: 'get',
+      call: getAdminOfficialJoinPolicy,
+      args: ['/v2/admin/settings/official-join'],
+    },
+    {
+      name: 'putAdminOfficialJoinPolicy updates official join policy',
+      method: 'put',
+      call: () =>
+        putAdminOfficialJoinPolicy({
+          enabled: true,
+          require_enabled_provider: false,
+        }),
+      args: [
+        '/v2/admin/settings/official-join',
+        {
+          enabled: true,
+          require_enabled_provider: false,
+        },
+      ],
+    },
+    {
+      name: 'refreshAdminOfficialJoinPublicKeys posts refresh request',
+      method: 'post',
+      call: refreshAdminOfficialJoinPublicKeys,
+      args: ['/v2/admin/settings/official-join/refresh-keys'],
     },
   ]
 }

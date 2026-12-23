@@ -102,6 +102,7 @@
       :identities="externalIdentities"
       :bindings="officialBindings"
       :loading="bindingLoading"
+      :official-join-enabled="officialJoinEnabled"
       @confirm="bindOfficialProfile"
       @manage-identities="goToIdentities"
     />
@@ -163,6 +164,7 @@ const { setAvatar } = useAvatar()
 // Inject shared state from AppLayout
 const fetchMe = inject<() => Promise<void>>('fetchMe')
 const isDark = inject<Ref<boolean>>('isDark', ref(false))
+const officialJoinEnabled = inject<Ref<boolean>>('officialJoinEnabled', ref(false))
 const user = inject<Ref<User | null>>('user', ref(null))
 
 const router = useRouter()

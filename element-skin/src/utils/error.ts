@@ -38,6 +38,7 @@ const exactMessages: Record<string, string> = {
   'official_profile.bind.already_exists': '该正版角色已绑定到当前账户',
   'official_profile.bind.conflict': '该正版角色已被其他账户绑定',
   'official_profile.sync.mismatch': '当前 Microsoft 账户与正版角色绑定不一致',
+  'official_public_keys.fetch.unavailable': '无法从 Mojang 拉取官方公钥，请检查服务器网络后重试',
   'profile_name.reserve.conflict': '角色名已被占用',
   'profile.resolve.not_found': '角色不存在',
   'texture.resolve.not_found': '材质不存在',
