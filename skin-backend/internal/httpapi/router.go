@@ -52,7 +52,11 @@ func newRouter(cfg config.Config, db *database.DB, redis redisstore.Store, ygg y
 
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if r.cfg.APIURL != "" {
-		w.Header().Set("X-Authlib-Injector-API-Location", r.cfg.APIURL)
+		location := r.cfg.APIURL
+		if req.URL.Path == "/ygg-bridge" || strings.HasPrefix(req.URL.Path, "/ygg-bridge/") {
+			location = strings.TrimRight(r.cfg.APIURL, "/") + "/ygg-bridge"
+		}
+		w.Header().Set("X-Authlib-Injector-API-Location", location)
 	}
 	if r.applyCORS(w, req) {
 		return

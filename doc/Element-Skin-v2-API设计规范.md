@@ -517,6 +517,7 @@ DELETE /v2/admin/invites/{code_base64}
 开启正版直连进服后：
 - `GET /` 元数据的 `skinDomains` 自动合入 `textures.minecraft.net`，`signaturePublickeys` 与 `/minecraftservices/publickeys` 自动合入 Mojang 官方 RSA 公钥，无需在 Fallback 服务中额外配置 Mojang 上游；
 - `GET /sessionserver/session/minecraft/hasJoined` 与 `POST /v2/minecraft/session/has-joined` 在本地 Yggdrasil 会话未命中时，直接向 `https://sessionserver.mojang.com/session/minecraft/hasJoined` 验证官方会话，并按响应中的不可变正版 UUID 校验 `official_profile_bindings` 及所属站内账号的进服权限（含封禁策略）；未绑定或无权限的官方会话直接拦截拒绝，不穿透到通用 Fallback。
+- 面向同时接入联合验证网关（如 MUA Union）的 Minecraft 服务端，另提供独立聚合入口 `/ygg-bridge`：其 `hasJoined` 固定按「独立正版直连校验 → 通用 Fallback」顺序执行（跳过本站本地私钥签名，避免与联合网关公钥冲突），元数据与 `/ygg-bridge/minecraftservices/publickeys` 优先输出 Fallback 公钥并合并 Mojang 公钥，且 `X-Authlib-Injector-API-Location` 保持指向 `/ygg-bridge`。
 
 ## 7. 权限
 

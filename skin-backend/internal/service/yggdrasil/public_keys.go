@@ -14,6 +14,14 @@ import (
 var sitePublicReadPermission = permission.MustDefinitionByCode("site_public.read.public")
 
 func (y Yggdrasil) PublicKeys(ctx context.Context, actor permission.Actor) (model.YggdrasilPublicKeys, error) {
+	return y.publicKeysOrdered(ctx, actor, false)
+}
+
+func (y Yggdrasil) BridgePublicKeys(ctx context.Context, actor permission.Actor) (model.YggdrasilPublicKeys, error) {
+	return y.publicKeysOrdered(ctx, actor, true)
+}
+
+func (y Yggdrasil) publicKeysOrdered(ctx context.Context, actor permission.Actor, bridge bool) (model.YggdrasilPublicKeys, error) {
 	if err := requirePublicPermission(actor); err != nil {
 		return model.YggdrasilPublicKeys{}, err
 	}
@@ -25,23 +33,32 @@ func (y Yggdrasil) PublicKeys(ctx context.Context, actor permission.Actor) (mode
 	if err != nil {
 		return model.YggdrasilPublicKeys{}, err
 	}
-	groups := make([]model.YggdrasilPublicKeys, 0, 2)
-	groups = append(groups, model.YggdrasilPublicKeys{
+	ownGroup := model.YggdrasilPublicKeys{
 		PlayerCertificateKeys: append([]model.YggdrasilPublicKey(nil), own...),
 		ProfilePropertyKeys:   append([]model.YggdrasilPublicKey(nil), own...),
-	})
+	}
 	officialKeys, hasOfficialKeys, err := y.officialJoin().PublicKeys(ctx)
 	if err != nil {
 		return model.YggdrasilPublicKeys{}, err
-	}
-	if hasOfficialKeys {
-		groups = append(groups, officialKeys)
 	}
 	fallbackGroups, err := y.cachedFallbackPublicKeys(ctx)
 	if err != nil {
 		return model.YggdrasilPublicKeys{}, err
 	}
-	groups = append(groups, fallbackGroups...)
+	groups := make([]model.YggdrasilPublicKeys, 0, len(fallbackGroups)+2)
+	if bridge {
+		groups = append(groups, fallbackGroups...)
+		if hasOfficialKeys {
+			groups = append(groups, officialKeys)
+		}
+		groups = append(groups, ownGroup)
+	} else {
+		groups = append(groups, ownGroup)
+		if hasOfficialKeys {
+			groups = append(groups, officialKeys)
+		}
+		groups = append(groups, fallbackGroups...)
+	}
 	return util.MergeYggdrasilPublicKeys(groups...), nil
 }
 

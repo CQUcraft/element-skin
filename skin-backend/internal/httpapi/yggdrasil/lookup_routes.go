@@ -132,9 +132,10 @@ func (h Handler) LookupNames(w http.ResponseWriter, req *http.Request) {
 }
 
 func lookupAPI(req *http.Request) fallbacksvc.LookupAPI {
-	if strings.HasPrefix(req.URL.Path, "/minecraftservices/minecraft/profile/lookup/") ||
-		strings.HasPrefix(req.URL.Path, "/api/minecraft/profile/lookup/") ||
-		strings.HasPrefix(req.URL.Path, "/minecraft/profile/lookup/") {
+	path := strings.TrimPrefix(req.URL.Path, "/ygg-bridge")
+	if strings.HasPrefix(path, "/minecraftservices/minecraft/profile/lookup/") ||
+		strings.HasPrefix(path, "/api/minecraft/profile/lookup/") ||
+		strings.HasPrefix(path, "/minecraft/profile/lookup/") {
 		return fallbacksvc.ServicesAPI
 	}
 	return fallbacksvc.AccountAPI

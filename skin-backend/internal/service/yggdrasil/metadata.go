@@ -4,12 +4,21 @@ import (
 	"context"
 	"strings"
 
+	"element-skin/backend/internal/model"
 	"element-skin/backend/internal/permission"
 	officialjoinsvc "element-skin/backend/internal/service/officialjoin"
 	"element-skin/backend/internal/util"
 )
 
 func (y Yggdrasil) Metadata(ctx context.Context, actor permission.Actor) (map[string]any, error) {
+	return y.metadataWithPublicKeys(ctx, actor, false)
+}
+
+func (y Yggdrasil) BridgeMetadata(ctx context.Context, actor permission.Actor) (map[string]any, error) {
+	return y.metadataWithPublicKeys(ctx, actor, true)
+}
+
+func (y Yggdrasil) metadataWithPublicKeys(ctx context.Context, actor permission.Actor, bridge bool) (map[string]any, error) {
 	if err := requirePublicPermission(actor); err != nil {
 		return nil, err
 	}
@@ -38,7 +47,12 @@ func (y Yggdrasil) Metadata(ctx context.Context, actor permission.Actor) (map[st
 		domains = appendUniqueDomain(domains, officialjoinsvc.OfficialSkinDomain)
 	}
 	domains = appendUniqueDomain(domains, host)
-	publicKeys, err := y.PublicKeys(ctx, actor)
+	var publicKeys model.YggdrasilPublicKeys
+	if bridge {
+		publicKeys, err = y.BridgePublicKeys(ctx, actor)
+	} else {
+		publicKeys, err = y.PublicKeys(ctx, actor)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -50,6 +64,10 @@ func (y Yggdrasil) Metadata(ctx context.Context, actor permission.Actor) (map[st
 		}
 		signaturePublicKeys = append(signaturePublicKeys, encoded)
 	}
+	primaryPublicKey := signer.PublicKeyPEM()
+	if bridge && len(signaturePublicKeys) > 0 {
+		primaryPublicKey = signaturePublicKeys[0]
+	}
 	return map[string]any{
 		"meta": map[string]any{
 			"serverName": name, "implementationName": "element-skin", "implementationVersion": "go",
@@ -57,7 +75,7 @@ func (y Yggdrasil) Metadata(ctx context.Context, actor permission.Actor) (map[st
 			"feature.non_email_login": true,
 		},
 		"skinDomains":         domains,
-		"signaturePublickey":  signer.PublicKeyPEM(),
+		"signaturePublickey":  primaryPublicKey,
 		"signaturePublickeys": signaturePublicKeys,
 	}, nil
 }
